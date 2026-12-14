@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="product_template_form_wijha" model="ir.ui.view">
+        <field name="name">product.template.form.wijha</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Logistique WIJHA" name="wijha_product_page">
+                    <div class="alert alert-danger d-flex align-items-center justify-content-between"
+                         role="alert"
+                         invisible="wijha_stock_status != 'out'">
+                        <span>
+                            <strong>Rupture de stock détectée :</strong>
+                            la quantité disponible est nulle ou négative.
+                        </span>
+                        <button name="action_create_stock_alert_activity"
+                                type="object"
+                                string="Créer une alerte réappro"
+                                class="btn btn-sm btn-danger"/>
+                    </div>
+                    <div class="alert alert-warning d-flex align-items-center justify-content-between"
+                         role="alert"
+                         invisible="wijha_stock_status != 'low'">
+                        <span>
+                            <strong>Stock critique :</strong>
+                            le stock disponible est inférieur ou égal au seuil d'alerte WIJHA.
+                        </span>
+                        <button name="action_create_stock_alert_activity"
+                                type="object"
+                                string="Créer une alerte réappro"
+                                class="btn btn-sm btn-warning"/>
+                    </div>
+                    <group>
+                        <group string="Classification &amp; Traçabilité WIJHA">
+                            <field name="wijha_item_type"/>
+                            <field name="wijha_brand" invisible="wijha_item_type == 'transport_service'"/>
+                            <field name="wijha_manufacturer_ref" invisible="wijha_item_type == 'transport_service'"/>
+                            <field name="wijha_compatible_vehicles" invisible="wijha_item_type == 'transport_service'"/>
+                            <field name="wijha_warranty_months" invisible="wijha_item_type == 'transport_service'"/>
+                            <field name="wijha_is_serial_tracked" invisible="wijha_item_type == 'transport_service'"/>
+                        </group>
+                        <group string="Seuil &amp; Alertes de stock" invisible="type == 'service' or not is_storable">
+                            <field name="wijha_min_stock_qty"/>
+                            <field name="wijha_stock_status"
+                                   widget="badge"
+                                   decoration-success="wijha_stock_status == 'ok'"
+                                   decoration-warning="wijha_stock_status == 'low'"
+                                   decoration-danger="wijha_stock_status == 'out'"/>
+                            <field name="wijha_is_alert_active" invisible="1"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_template_tree_wijha" model="ir.ui.view">
+        <field name="name">product.template.list.wijha</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_tree_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='categ_id']" position="after">
+                <field name="wijha_item_type" optional="show"/>
+                <field name="wijha_manufacturer_ref" optional="show"/>
+                <field name="wijha_min_stock_qty" optional="hide"/>
+                <field name="wijha_stock_status"
+                       optional="show"
+                       widget="badge"
+                       decoration-success="wijha_stock_status == 'ok'"
+                       decoration-warning="wijha_stock_status == 'low'"
+                       decoration-danger="wijha_stock_status == 'out'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_template_search_wijha" model="ir.ui.view">
+        <field name="name">product.template.search.wijha</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_search_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='categ_id']" position="after">
+                <field name="wijha_manufacturer_ref"/>
+                <field name="wijha_brand"/>
+                <field name="wijha_compatible_vehicles"/>
+            </xpath>
+            <xpath expr="//filter[@name='services']" position="after">
+                <separator/>
+                <filter string="Alertes stock (Critique / Rupture)"
+                        name="wijha_stock_alerts"
+                        domain="[('wijha_is_alert_active', '=', True)]"/>
+                <filter string="En rupture de stock"
+                        name="wijha_out_of_stock"
+                        domain="[('wijha_stock_status', '=', 'out')]"/>
+                <filter string="Pièces de rechange WIJHA"
+                        name="wijha_spare_parts"
+                        domain="[('wijha_item_type', '=', 'spare_part')]"/>
+                <filter string="Services de transport WIJHA"
+                        name="wijha_transport_services"
+                        domain="[('wijha_item_type', '=', 'transport_service')]"/>
+            </xpath>
+            <xpath expr="//group" position="inside">
+                <filter string="Type d'article WIJHA"
+                        name="group_by_wijha_item_type"
+                        context="{'group_by': 'wijha_item_type'}"/>
+                <filter string="Marque WIJHA"
+                        name="group_by_wijha_brand"
+                        context="{'group_by': 'wijha_brand'}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

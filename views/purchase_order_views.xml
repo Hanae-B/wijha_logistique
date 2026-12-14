@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="purchase_order_form_wijha" model="ir.ui.view">
+        <field name="name">purchase.order.form.wijha</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/notebook" position="inside">
+                <page string="Suivi WIJHA" name="wijha_purchase_page">
+                    <group>
+                        <group string="Qualification achat">
+                            <field name="wijha_purchase_purpose"/>
+                            <field name="wijha_request_ref"/>
+                            <field name="wijha_vehicle_ref"/>
+                            <field name="wijha_is_urgent"/>
+                        </group>
+                        <group string="Performance fournisseur">
+                            <field name="wijha_supplier_delay_days" readonly="1"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

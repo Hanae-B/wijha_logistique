@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="stock_picking_form_wijha" model="ir.ui.view">
+        <field name="name">stock.picking.form.wijha</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/notebook" position="inside">
+                <page string="Transport WIJHA" name="wijha_picking_page"
+                      invisible="picking_type_code != 'outgoing'">
+                    <group>
+                        <group string="Opération de transport">
+                            <field name="wijha_is_urgent"/>
+                            <field name="wijha_transport_operation"/>
+                            <field name="wijha_transport_reference"
+                                   invisible="not wijha_transport_operation"/>
+                            <field name="wijha_vehicle_registration"
+                                   invisible="not wijha_transport_operation"
+                                   required="wijha_transport_operation"/>
+                            <field name="wijha_driver_name"
+                                   invisible="not wijha_transport_operation"
+                                   required="wijha_transport_operation"/>
+                            <field name="wijha_driver_phone"
+                                   invisible="not wijha_transport_operation"/>
+                            <field name="wijha_delivery_instructions"/>
+                        </group>
+                        <group string="Trajet, Retards &amp; KPI">
+                            <field name="wijha_departure_datetime"
+                                   invisible="not wijha_transport_operation"/>
+                            <field name="wijha_arrival_datetime"
+                                   invisible="not wijha_transport_operation"/>
+                            <field name="wijha_odometer"
+                                   invisible="not wijha_transport_operation"/>
+                            <field name="wijha_arrival_odometer"
+                                   invisible="not wijha_transport_operation"/>
+                            <field name="wijha_distance_km"
+                                   readonly="1"
+                                   invisible="not wijha_transport_operation"/>
+                            <field name="wijha_transit_hours"
+                                   readonly="1"
+                                   invisible="not wijha_transport_operation"/>
+                            <field name="wijha_delay_reason"/>
+                            <field name="wijha_delay_notes"
+                                   invisible="wijha_delay_reason == 'none'"/>
+                            <field name="wijha_delivery_lead_days" readonly="1"/>
+                            <field name="wijha_is_delayed" readonly="1"/>
+                            <field name="wijha_is_in_full" readonly="1"/>
+                            <field name="wijha_is_otif" readonly="1"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="stock_picking_search_wijha" model="ir.ui.view">
+        <field name="name">stock.picking.search.wijha</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_internal_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='origin']" position="after">
+                <field name="wijha_transport_reference"/>
+                <field name="wijha_vehicle_registration"/>
+                <field name="wijha_driver_name"/>
+            </xpath>
+            <xpath expr="//filter[@name='late']" position="after">
+                <filter string="Livraisons urgentes WIJHA"
+                        name="wijha_urgent"
+                        domain="[('wijha_is_urgent', '=', True)]"/>
+                <filter string="Transport WIJHA"
+                        name="wijha_transport_ops"
+                        domain="[('wijha_transport_operation', '=', True)]"/>
+                <filter string="Livraisons en retard (KPI)"
+                        name="wijha_delayed"
+                        domain="[('wijha_is_delayed', '=', True)]"/>
+                <filter string="Hors OTIF"
+                        name="wijha_not_otif"
+                        domain="[('state', '=', 'done'), ('wijha_is_otif', '=', False)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

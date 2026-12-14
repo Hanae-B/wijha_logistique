@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sale_order_form_wijha" model="ir.ui.view">
+        <field name="name">sale.order.form.wijha</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='sale_header']" position="before">
+                <div class="alert alert-warning" role="alert" invisible="not wijha_has_stock_shortage">
+                    <strong>Alerte stock WIJHA :</strong>
+                    certains articles commandés présentent un risque de rupture ou sont en attente de réapprovisionnement.
+                    <field name="wijha_shortage_details" readonly="1" nolabel="1" class="d-block mt-1"/>
+                </div>
+            </xpath>
+            <xpath expr="//sheet/notebook" position="inside">
+                <page string="Transport WIJHA" name="wijha_sale_page">
+                    <group>
+                        <group string="Expédition &amp; Priorité">
+                            <field name="wijha_is_urgent"/>
+                            <field name="wijha_transport_ref"/>
+                            <field name="wijha_vehicle_ref"/>
+                            <field name="wijha_delivery_instructions"/>
+                        </group>
+                        <group string="Suivi &amp; KPI Livraison">
+                            <field name="wijha_has_stock_shortage"/>
+                            <field name="wijha_avg_delivery_days" readonly="1"/>
+                            <field name="wijha_on_time_delivery" readonly="1"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
