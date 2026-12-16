@@ -22,7 +22,7 @@
                             <field name="wijha_delivery_instructions"/>
                         </group>
                         <group string="Suivi &amp; KPI Livraison">
-                            <field name="wijha_has_stock_shortage"/>
+                            <field name="wijha_has_stock_shortage" readonly="1"/>
                             <field name="wijha_avg_delivery_days" readonly="1"/>
                             <field name="wijha_on_time_delivery" readonly="1"/>
                         </group>

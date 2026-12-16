@@ -98,7 +98,119 @@ class ProductTemplate(models.Model):
         target = ("low", "out") if want_alert else ("ok", "na")
         return self._search_wijha_stock_status("in", target)
 
-    @api.onchange("wijha_item_type", "wijha_is_serial_tracked")
+    @api.model
+    def _prepare_wijha_serial_sync_vals(self, vals, record=None):
+        """Synchronise wijha_item_type, type, is_storable, tracking et wijha_is_serial_tracked."""
+        vals = dict(vals)
+        item_type = vals.get(
+            "wijha_item_type",
+            record.wijha_item_type if record else "spare_part",
+        )
+        p_type = vals.get(
+            "type",
+            record.type if record else ("service" if item_type == "transport_service" else "consu"),
+        )
+        serial_in = "wijha_is_serial_tracked" in vals
+        tracking_in = "tracking" in vals
+
+        if item_type == "transport_service":
+            if serial_in and vals["wijha_is_serial_tracked"]:
+                raise ValidationError(
+                    _("Un service de transport ne peut pas être suivi par numéro de série.")
+                )
+            if tracking_in and vals["tracking"] != "none":
+                raise ValidationError(
+                    _("Un service de transport ne peut pas avoir de traçabilité par lot ou série.")
+                )
+            vals["type"] = "service"
+            vals["is_storable"] = False
+            vals["wijha_is_serial_tracked"] = False
+            vals["tracking"] = "none"
+            return vals
+
+        if "wijha_item_type" in vals and item_type in ("spare_part", "vehicle", "consumable"):
+            if "type" not in vals:
+                vals["type"] = "consu"
+            if "is_storable" not in vals:
+                vals["is_storable"] = True
+            p_type = vals["type"]
+
+        if p_type == "service" or ("is_storable" in vals and not vals["is_storable"]):
+            if (serial_in and vals["wijha_is_serial_tracked"]) or (
+                tracking_in and vals["tracking"] == "serial"
+            ):
+                raise ValidationError(
+                    _("Un article de type service ou non stockable ne peut pas être suivi par numéro de série.")
+                )
+            vals["wijha_is_serial_tracked"] = False
+            vals["tracking"] = "none"
+            return vals
+
+        if serial_in and tracking_in:
+            if vals["wijha_is_serial_tracked"] and vals["tracking"] != "serial":
+                raise ValidationError(
+                    _("Incohérence : le suivi par numéro de série WIJHA exige tracking='serial'.")
+                )
+            if not vals["wijha_is_serial_tracked"] and vals["tracking"] == "serial":
+                raise ValidationError(
+                    _("Incohérence : tracking='serial' exige d'activer le suivi par numéro de série WIJHA.")
+                )
+
+        if serial_in:
+            if vals["wijha_is_serial_tracked"]:
+                vals["type"] = "consu"
+                vals["is_storable"] = True
+                vals["tracking"] = "serial"
+            else:
+                current_tracking = record.tracking if record else "none"
+                if not tracking_in and current_tracking == "serial":
+                    vals["tracking"] = "none"
+        elif tracking_in:
+            if vals["tracking"] == "serial":
+                vals["type"] = "consu"
+                vals["is_storable"] = True
+                vals["wijha_is_serial_tracked"] = True
+            else:
+                vals["wijha_is_serial_tracked"] = False
+        elif record and record.is_storable and record.type != "service":
+            # Préserve la cohérence si un champ existant était déjà en serial
+            if record.tracking == "serial" and not record.wijha_is_serial_tracked:
+                vals["wijha_is_serial_tracked"] = True
+            elif record.wijha_is_serial_tracked and record.tracking != "serial":
+                vals["tracking"] = "serial"
+
+        return vals
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        normalized = [self._prepare_wijha_serial_sync_vals(vals) for vals in vals_list]
+        return super().create(normalized)
+
+    def write(self, vals):
+        if self.env.context.get("wijha_skip_serial_sync"):
+            return super().write(vals)
+
+        sync_keys = {"wijha_item_type", "wijha_is_serial_tracked", "tracking", "type", "is_storable"}
+        if not (sync_keys & set(vals.keys())) or len(self) <= 1:
+            normalized = self._prepare_wijha_serial_sync_vals(
+                vals, record=self[:1] if len(self) == 1 else None
+            )
+            return super(
+                ProductTemplate, self.with_context(wijha_skip_serial_sync=True)
+            ).write(normalized)
+
+        res = True
+        for product in self:
+            normalized = product._prepare_wijha_serial_sync_vals(vals, record=product)
+            res = (
+                super(
+                    ProductTemplate, product.with_context(wijha_skip_serial_sync=True)
+                ).write(normalized)
+                and res
+            )
+        return res
+
+    @api.onchange("wijha_item_type", "wijha_is_serial_tracked", "tracking", "type", "is_storable")
     def _onchange_wijha_item_type(self):
         for product in self:
             if product.wijha_item_type == "transport_service":
@@ -106,20 +218,57 @@ class ProductTemplate(models.Model):
                 product.is_storable = False
                 product.wijha_is_serial_tracked = False
                 product.tracking = "none"
-            elif product.wijha_item_type in ("spare_part", "vehicle", "consumable"):
-                product.type = "consu"
-                product.is_storable = True
+            elif product.type == "service" or not product.is_storable:
+                if product.wijha_is_serial_tracked and product.wijha_item_type in (
+                    "spare_part",
+                    "vehicle",
+                    "consumable",
+                ):
+                    product.type = "consu"
+                    product.is_storable = True
+                    product.tracking = "serial"
+                else:
+                    product.wijha_is_serial_tracked = False
+                    product.tracking = "none"
+            else:
+                if product.wijha_item_type in ("spare_part", "vehicle", "consumable"):
+                    product.type = "consu"
+                    product.is_storable = True
                 if product.wijha_is_serial_tracked:
                     product.tracking = "serial"
-            elif product.wijha_is_serial_tracked and product.is_storable:
-                product.tracking = "serial"
+                elif product.tracking == "serial":
+                    product.wijha_is_serial_tracked = True
 
-    @api.constrains("wijha_item_type", "type", "wijha_warranty_months", "wijha_min_stock_qty")
+    @api.constrains(
+        "wijha_item_type",
+        "type",
+        "is_storable",
+        "tracking",
+        "wijha_is_serial_tracked",
+        "wijha_warranty_months",
+        "wijha_min_stock_qty",
+    )
     def _check_wijha_product_rules(self):
         for product in self:
             if product.wijha_item_type == "transport_service" and product.type != "service":
                 raise ValidationError(
                     _("Un article classé « Service de transport » doit avoir le type Service.")
+                )
+            if product.wijha_is_serial_tracked and (
+                product.type == "service" or not product.is_storable or product.tracking != "serial"
+            ):
+                raise ValidationError(
+                    _(
+                        "Le suivi par numéro de série WIJHA nécessite un article stockable "
+                        "avec une traçabilité par numéro de série (tracking='serial')."
+                    )
+                )
+            if not product.wijha_is_serial_tracked and product.tracking == "serial":
+                raise ValidationError(
+                    _(
+                        "La traçabilité par numéro de série (tracking='serial') doit être "
+                        "synchronisée avec le suivi par numéro de série WIJHA."
+                    )
                 )
             if product.wijha_warranty_months < 0:
                 raise ValidationError(
@@ -131,7 +280,7 @@ class ProductTemplate(models.Model):
                 )
 
     def action_create_stock_alert_activity(self):
-        """Crée une activité de réapprovisionnement pour les articles en alerte."""
+        """Crée ou met à jour une unique activité de réapprovisionnement ouverte par article en alerte."""
         todo_type = self.env.ref("mail.mail_activity_data_todo", raise_if_not_found=False)
         for product in self.filtered("wijha_is_alert_active"):
             user = product.responsible_id or self.env.user
@@ -140,6 +289,7 @@ class ProductTemplate(models.Model):
                 if product.wijha_stock_status == "out"
                 else _("STOCK CRITIQUE")
             )
+            summary = _("Réapprovisionnement WIJHA : %s", status_label)
             note = _(
                 "Alerte %(status)s sur %(name)s : disponible %(qty).2f (seuil %(min_qty).2f).",
                 status=status_label,
@@ -148,12 +298,26 @@ class ProductTemplate(models.Model):
                 min_qty=product.wijha_min_stock_qty,
             )
             if todo_type:
-                product.activity_schedule(
-                    activity_type_id=todo_type.id,
-                    summary=_("Réapprovisionnement WIJHA : %s", status_label),
-                    note=note,
-                    user_id=user.id,
-                )
+                existing_activity = product.activity_ids.filtered(
+                    lambda a: a.activity_type_id == todo_type
+                    and a.summary
+                    and "WIJHA" in a.summary
+                )[:1]
+                if existing_activity:
+                    existing_activity.write(
+                        {
+                            "summary": summary,
+                            "note": note,
+                            "user_id": user.id,
+                        }
+                    )
+                else:
+                    product.activity_schedule(
+                        activity_type_id=todo_type.id,
+                        summary=summary,
+                        note=note,
+                        user_id=user.id,
+                    )
             else:
                 product.message_post(body=note)
         return True

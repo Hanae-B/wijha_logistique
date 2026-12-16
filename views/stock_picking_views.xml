@@ -29,8 +29,10 @@
                                    invisible="not wijha_transport_operation"/>
                             <field name="wijha_arrival_datetime"
                                    invisible="not wijha_transport_operation"/>
+                            <field name="wijha_actual_delivery_datetime"/>
                             <field name="wijha_odometer"
-                                   invisible="not wijha_transport_operation"/>
+                                   invisible="not wijha_transport_operation"
+                                   required="wijha_transport_operation"/>
                             <field name="wijha_arrival_odometer"
                                    invisible="not wijha_transport_operation"/>
                             <field name="wijha_distance_km"

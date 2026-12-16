@@ -17,7 +17,8 @@
                 <field name="wijha_vehicle_registration" optional="show"/>
                 <field name="wijha_driver_name" optional="show"/>
                 <field name="scheduled_date"/>
-                <field name="date_done"/>
+                <field name="date_done" optional="show"/>
+                <field name="wijha_actual_delivery_datetime" optional="show"/>
                 <field name="wijha_delivery_lead_days" avg="Délai moyen (j)"/>
                 <field name="wijha_distance_km" sum="Distance totale (km)" optional="hide"/>
                 <field name="wijha_is_delayed"/>
@@ -163,4 +164,60 @@
               parent="menu_wijha_reporting"
               action="action_wijha_kpi_dashboard"
               sequence="10"/>
+
+    <!-- Vue Graph & Pivot KPI Performance Fournisseurs -->
+    <record id="wijha_supplier_kpi_graph_view" model="ir.ui.view">
+        <field name="name">purchase.order.wijha.kpi.graph</field>
+        <field name="model">purchase.order</field>
+        <field name="arch" type="xml">
+            <graph string="Performance Délais Fournisseurs WIJHA" type="bar" sample="1">
+                <field name="partner_id"/>
+                <field name="wijha_supplier_delay_days" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="wijha_supplier_kpi_pivot_view" model="ir.ui.view">
+        <field name="name">purchase.order.wijha.kpi.pivot</field>
+        <field name="model">purchase.order</field>
+        <field name="arch" type="xml">
+            <pivot string="Analyse Délais Fournisseurs WIJHA" sample="1">
+                <field name="partner_id" type="row"/>
+                <field name="date_planned" interval="month" type="col"/>
+                <field name="wijha_supplier_delay_days" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_wijha_supplier_kpi" model="ir.actions.act_window">
+        <field name="name">Performance Fournisseurs (Achats réceptionnés)</field>
+        <field name="res_model">purchase.order</field>
+        <field name="view_mode">graph,pivot,list,form</field>
+        <field name="domain">[('wijha_is_received', '=', True)]</field>
+        <field name="search_view_id" ref="purchase.view_purchase_order_filter"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Aucun achat réceptionné à analyser pour le moment.
+            </p>
+        </field>
+    </record>
+
+    <record id="action_wijha_supplier_kpi_graph" model="ir.actions.act_window.view">
+        <field name="sequence" eval="1"/>
+        <field name="view_mode">graph</field>
+        <field name="view_id" ref="wijha_supplier_kpi_graph_view"/>
+        <field name="act_window_id" ref="action_wijha_supplier_kpi"/>
+    </record>
+    <record id="action_wijha_supplier_kpi_pivot" model="ir.actions.act_window.view">
+        <field name="sequence" eval="2"/>
+        <field name="view_mode">pivot</field>
+        <field name="view_id" ref="wijha_supplier_kpi_pivot_view"/>
+        <field name="act_window_id" ref="action_wijha_supplier_kpi"/>
+    </record>
+
+    <menuitem id="menu_wijha_kpi_suppliers"
+              name="Performance Fournisseurs"
+              parent="menu_wijha_reporting"
+              action="action_wijha_supplier_kpi"
+              sequence="20"/>
 </odoo>

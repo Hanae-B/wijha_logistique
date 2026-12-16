@@ -13,8 +13,9 @@ Complète les applications natives Inventaire, Achats et Ventes :
 - Tableaux de bord KPI (Taux OTIF, taux de retard, délai moyen de livraison).
     """,
     'author': 'WIJHA Logistique',
-    'depends': ['stock', 'purchase_stock', 'sale_management', 'sale_stock'],
+    'depends': ['stock', 'purchase_stock', 'sale_management', 'sale_stock', 'mail'],
     'data': [
+        'data/ir_cron_data.xml',
         'views/product_template_views.xml',
         'views/purchase_order_views.xml',
         'views/sale_order_views.xml',

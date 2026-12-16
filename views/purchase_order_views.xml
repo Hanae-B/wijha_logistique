@@ -15,10 +15,30 @@
                             <field name="wijha_is_urgent"/>
                         </group>
                         <group string="Performance fournisseur">
-                            <field name="wijha_supplier_delay_days" readonly="1"/>
+                            <field name="wijha_is_received" readonly="1"/>
+                            <field name="wijha_supplier_delay_days"
+                                   readonly="1"
+                                   invisible="not wijha_is_received"/>
                         </group>
                     </group>
                 </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="purchase_order_search_wijha" model="ir.ui.view">
+        <field name="name">purchase.order.search.wijha</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.view_purchase_order_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='approved']" position="after">
+                <separator/>
+                <filter string="Achats réceptionnés (KPI)"
+                        name="wijha_received"
+                        domain="[('wijha_is_received', '=', True)]"/>
+                <filter string="Approvisionnements urgents WIJHA"
+                        name="wijha_urgent_purchase"
+                        domain="[('wijha_is_urgent', '=', True)]"/>
             </xpath>
         </field>
     </record>
